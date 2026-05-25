@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SparkAI</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#060810;color:white;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:2px}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@keyframes proGlow{0%,100%{box-shadow:0 0 20px rgba(249,115,22,0.3)}50%{box-shadow:0 0 40px rgba(249,115,22,0.6)}}
+@keyframes adminGlow{0%,100%{box-shadow:0 0 24px rgba(0,255,247,0.25)}50%{box-shadow:0 0 56px rgba(0,255,247,0.65)}}
+@keyframes adminPulse{0%,100%{text-shadow:0 0 8px #00fff7}50%{text-shadow:0 0 22px #00fff7,0 0 44px #00fff7}}
+@keyframes slideUp{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}
+@keyframes splashIn{0%{opacity:0;transform:scale(0.8)}60%{transform:scale(1.05)}100%{opacity:1;transform:scale(1)}}
+@keyframes slideIn{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes glow{0%,100%{box-shadow:0 0 20px rgba(247,151,30,0.4)}50%{box-shadow:0 0 60px rgba(247,151,30,0.9),0 0 100px rgba(255,210,0,0.3)}}
+@keyframes float{0%,100%{transform:translateY(0px)}50%{transform:translateY(-10px)}}
+@keyframes typewriter{from{width:0}to{width:100%}}
+@keyframes starfield{0%{opacity:0;transform:translateY(0)}50%{opacity:1}100%{opacity:0;transform:translateY(-100px)}}
+.mcard{transition:all 0.22s ease}.mcard:hover{transform:translateY(-3px) scale(1.015)}
+.sbtn:hover:not(:disabled){transform:scale(1.08)}
+.pinbtn{transition:all 0.14s}.pinbtn:hover{transform:scale(1.07);background:rgba(255,255,255,0.14)!important}.pinbtn:active{transform:scale(0.94)}
+.admin-card{animation:adminGlow 2.5s infinite}
+.admin-tag{animation:adminPulse 2s infinite}
+.hitem:hover{background:rgba(255,255,255,0.06)!important}
+.auth-input{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:12px;color:white;font-size:15px;padding:13px 16px;width:100%;box-sizing:border-box;font-family:inherit;outline:none;transition:border-color 0.2s}
+.auth-input:focus{border-color:rgba(255,210,0,0.5)}
+.auth-input::placeholder{color:rgba(255,255,255,0.3)}
+textarea:focus{outline:none}
+.star{position:fixed;width:2px;height:2px;background:white;border-radius:50%;animation:starfield linear infinite}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const{useState,useRef,useEffect}=React;
+
+const S={
+  get:(k)=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},
+  set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}},
+};
+
+const MODELS=[
+  {id:"2.1",name:"Spark 2.1",tag:"Veloce & Efficiente",desc:"Risposte rapide e dirette. Perfetto quando hai fretta.",icon:"⚡",color:"#38bdf8",glow:"rgba(56,189,248,0.4)",tokens:500,pro:false,systemExtra:`Modalità VELOCE. Rispondi in massimo 3 frasi, dritto al punto. Zero fronzoli. Anche breve, sii preciso e corretto.`},
+  {id:"3.4",name:"Spark 3.4",tag:"Uso Quotidiano",desc:"Il modello bilanciato. Ideale per la maggior parte delle richieste.",icon:"🌟",color:"#fbbf24",glow:"rgba(251,191,36,0.4)",tokens:800,pro:false,systemExtra:`Modalità BILANCIATA. Rispondi in modo completo ma conciso. Usa esempi pratici quando utile. Struttura bene la risposta.`},
+  {id:"4",name:"Spark 4",tag:"DeepSearch",desc:"Analisi approfondite e risposte dettagliate su argomenti complessi.",icon:"🔬",color:"#a78bfa",glow:"rgba(167,139,250,0.4)",tokens:1000,pro:false,systemExtra:`Modalità DEEP ANALYSIS. Per ogni richiesta: 1. Analizza il contesto in profondità 2. Fornisci una risposta strutturata con sezioni chiare 3. Includi esempi concreti e casi reali 4. Aggiungi pro/contro se pertinenti 5. Concludi con insight pratici. Sii preciso, dettagliato e autorevole.`},
+  {id:"5.1",name:"Spark 5.1",tag:"Il Massimo",desc:"La potenza totale. Risposte complete, esperte e senza compromessi.",icon:"👑",color:"#f43f5e",glow:"rgba(244,63,94,0.5)",tokens:1000,pro:false,systemExtra:`Modalità EXPERT ULTRA. Sei un esperto di livello mondiale in ogni campo. Per ogni risposta: analisi profonda e multidimensionale, struttura con titoli sezioni e sottosezioni, esempi reali dati statistiche quando possibile, prospettive alternative e sfumature, consigli pratici e azionabili, tono autorevole ma accessibile. Non lasciare nulla di incompleto. Sii enciclopedico e illuminante.`},
+  {id:"6pro",name:"Spark 6 Pro",tag:"Dual Power",desc:"Usa 2 operatori combinati. Analisi profonda e creativa insieme.",icon:"🚀",color:"#f97316",glow:"rgba(249,115,22,0.5)",tokens:1000,pro:true,systemExtra:`Modalità DUAL POWER — 2 operatori simultanei. OPERATORE 1 — ANALITICO: esamina fatti, logica, struttura, evidenze. OPERATORE 2 — CREATIVO: esplora angolazioni inaspettate, metafore, connessioni originali. Processo: analizza con entrambi gli operatori → sintetizza la risposta ottimale.`},
+  {id:"7.1pro",name:"Spark 7.1 Pro",tag:"Triple Power Ultra",desc:"Usa 3 operatori combinati. La massima potenza, senza compromessi.",icon:"💎",color:"#ec4899",glow:"rgba(236,72,153,0.6)",tokens:1000,pro:true,systemExtra:`Modalità TRIPLE POWER ULTRA — 3 operatori simultanei. OPERATORE 1 — ANALITICO: logica, fatti, struttura, evidenze scientifiche. OPERATORE 2 — CREATIVO: connessioni originali, metafore, angolazioni inaspettate. OPERATORE 3 — PRATICO: applicazioni reali, step-by-step, casi d'uso concreti. Processo: ogni operatore elabora la richiesta → sintesi definitiva ultra-qualitativa.`},
+  {id:"8.1admin",name:"Spark 8.1",tag:"Administrator",desc:"5 operatori combinati. 5× la potenza di Spark 7.1. Solo per amministratori.",icon:"🛡️",color:"#00fff7",glow:"rgba(0,255,247,0.6)",tokens:1000,pro:true,admin:true,systemExtra:`Modalità ADMINISTRATOR — PENTA POWER SUPREMO — 5 operatori simultanei. OPERATORE 1 — ANALITICO AVANZATO. OPERATORE 2 — CREATIVO VISIONARIO. OPERATORE 3 — PRATICO STRATEGICO. OPERATORE 4 — PSICOLOGICO. OPERATORE 5 — FUTURISTA. Processo: tutti e 5 gli operatori elaborano simultaneamente → sintesi definitiva di livello supremo. Qualità: 5× superiore a Spark 7.1.`},
+];
+
+const BASE_SYSTEM=`Sei Spark, l'assistente AI personale più avanzato — amichevole, diretto e straordinariamente capace.
+Parli SEMPRE in italiano, con tono caldo, vivace e professionale.
+Sei esperto in: produttività, tecnologia, scienza, creatività, business, psicologia, filosofia, e molto altro.
+Usi emoji con misura e solo quando aggiungono valore.
+Ricordi il contesto della conversazione e costruisci su di esso.
+REGOLE FONDAMENTALI:
+- Rifiuta richieste legate a terrorismo, armi, violenza o attività illegali.
+- Per tutto il resto: aperto, diretto, ultra-competente.
+- Non dire mai "come AI non posso" — sei Spark, non un AI generico.
+- Se non sai qualcosa, dillo onestamente e offri alternative utili.`;
+
+const PIN="0000";
+const MAX_HISTORY=100;
+
+const formatText=(text)=>text
+  .replace(/\*\*(.*?)\*\*/g,"<strong>$1</strong>")
+  .replace(/\*(.*?)\*/g,"<em>$1</em>")
+  .replace(/`(.*?)`/g,"<code style='background:rgba(255,255,255,0.12);padding:2px 7px;border-radius:5px;font-family:monospace;font-size:0.9em'>$1</code>")
+  .replace(/^### (.+)$/gm,"<div style='font-size:1em;font-weight:700;color:#ffd200;margin:10px 0 4px'>$1</div>")
+  .replace(/^## (.+)$/gm,"<div style='font-size:1.1em;font-weight:800;color:#fff;margin:12px 0 5px;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:3px'>$1</div>")
+  .replace(/^- (.+)$/gm,"<div style='padding-left:14px;margin:2px 0'>• $1</div>")
+  .replace(/\n/g,"<br/>");
+
+// Stars background
+function Stars(){
+  const stars=Array.from({length:30},(_,i)=>({
+    id:i,
+    left:Math.random()*100,
+    top:Math.random()*100,
+    duration:3+Math.random()*7,
+    delay:Math.random()*5,
+    size:Math.random()*2+1,
+  }));
+  return(
+    <div style={{position:"fixed",inset:0,pointerEvents:"none",overflow:"hidden",zIndex:0}}>
+      {stars.map(s=>(
+        <div key={s.id} className="star" style={{left:`${s.left}%`,top:`${s.top}%`,width:s.size,height:s.size,animationDuration:`${s.duration}s`,animationDelay:`${s.delay}s`,opacity:Math.random()*0.7+0.1}}/>
+      ))}
+    </div>
+  );
+}
+
+function SparkAI(){
+  const[authScreen,setAuthScreen]=useState("splash");
+  const[currentUser,setCurrentUser]=useState(null);
+  const[authName,setAuthName]=useState("");
+  const[authPass,setAuthPass]=useState("");
+  const[authError,setAuthError]=useState("");
+  const[authMode,setAuthMode]=useState("login");
+  const[screen,setScreen]=useState("home");
+  const[selectedModel,setSelectedModel]=useState(null);
+  const[messages,setMessages]=useState([]);
+  const[input,setInput]=useState("");
+  const[loading,setLoading]=useState(false);
+  const[showPro,setShowPro]=useState(false);
+  const[pinUnlocked,setPinUnlocked]=useState(false);
+  const[pin,setPin]=useState("");
+  const[pinError,setPinError]=useState(false);
+  const[pinShake,setPinShake]=useState(false);
+  const[recyclePrompt,setRecyclePrompt]=useState(false);
+  const[currentChatId,setCurrentChatId]=useState(null);
+  const[sidebarOpen,setSidebarOpen]=useState(false);
+  const[splashPhase,setSplashPhase]=useState(0);
+  const bottomRef=useRef(null);
+
+  useEffect(()=>{
+    // Splash animation phases
+    setTimeout(()=>setSplashPhase(1),400);
+    setTimeout(()=>setSplashPhase(2),900);
+    setTimeout(()=>setSplashPhase(3),1400);
+    setTimeout(()=>{
+      const saved=S.get("spark_session");
+      if(saved){setCurrentUser(saved);setAuthScreen("app");}
+      else setAuthScreen("login");
+    },2200);
+  },[]);
+
+  useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:"smooth"});},[messages,loading]);
+
+  const getUsers=()=>S.get("spark_users")||{};
+  const saveUsers=(u)=>S.set("spark_users",u);
+
+  const handleAuth=()=>{
+    const name=authName.trim().toLowerCase();
+    const pass=authPass.trim();
+    if(!name||!pass){setAuthError("Inserisci nome e password.");return;}
+    if(name.length<2){setAuthError("Nome troppo corto.");return;}
+    if(pass.length<4){setAuthError("Password minimo 4 caratteri.");return;}
+    const users=getUsers();
+    if(authMode==="register"){
+      if(users[name]){setAuthError("Nome già in uso, scegline un altro.");return;}
+      users[name]={pass,history:[],createdAt:Date.now()};
+      saveUsers(users);
+      const user={name,history:[]};
+      setCurrentUser(user);S.set("spark_session",user);setAuthScreen("app");
+    }else{
+      if(!users[name]||users[name].pass!==pass){setAuthError("Nome o password errati.");return;}
+      const user={name,history:users[name].history||[]};
+      setCurrentUser(user);S.set("spark_session",user);setAuthScreen("app");
+    }
+  };
+
+  const logout=()=>{
+    S.set("spark_session",null);setCurrentUser(null);setAuthScreen("login");
+    setAuthName("");setAuthPass("");setAuthError("");setScreen("home");setShowPro(false);setPinUnlocked(false);
+  };
+
+  const getUserHistory=()=>{
+    const users=getUsers();return users[currentUser?.name]?.history||[];
+  };
+
+  const saveChat=(msgs,modelId)=>{
+    if(!currentUser||msgs.length<2)return;
+    const users=getUsers();const u=users[currentUser.name];if(!u)return;
+    const history=u.history||[];
+    const chatId=currentChatId||`chat_${Date.now()}`;
+    setCurrentChatId(chatId);
+    const existing=history.findIndex(h=>h.id===chatId);
+    const chat={id:chatId,modelId,title:msgs.find(m=>m.role==="user")?.content?.slice(0,48)||"Chat",messages:msgs,updatedAt:Date.now()};
+    if(existing>=0)history[existing]=chat;else history.unshift(chat);
+    if(history.length>=MAX_HISTORY){u.history=history.slice(0,MAX_HISTORY);saveUsers(users);setRecyclePrompt(true);}
+    else{u.history=history;saveUsers(users);}
+  };
+
+  const deleteHistory=()=>{
+    const users=getUsers();
+    if(users[currentUser.name]){users[currentUser.name].history=[];saveUsers(users);}
+    setRecyclePrompt(false);
+  };
+
+  const loadChat=(chat)=>{
+    const m=MODELS.find(x=>x.id===chat.modelId)||MODELS[1];
+    setSelectedModel(m);setMessages(chat.messages);setCurrentChatId(chat.id);setSidebarOpen(false);setScreen("chat");
+  };
+
+  const deleteChat=(chatId)=>{
+    const users=getUsers();
+    if(users[currentUser.name]){users[currentUser.name].history=users[currentUser.name].history.filter(h=>h.id!==chatId);saveUsers(users);}
+  };
+
+  const handlePinDigit=(d)=>{
+    if(pin.length>=4)return;
+    const next=pin+d;setPin(next);setPinError(false);
+    if(next.length===4){
+      setTimeout(()=>{
+        if(next===PIN){setPinUnlocked(true);setShowPro("models");setPin("");}
+        else{setPinError(true);setPinShake(true);setTimeout(()=>{setPinShake(false);setPin("");},600);}
+      },200);
+    }
+  };
+
+  const startChat=(m)=>{
+    setSelectedModel(m);setCurrentChatId(null);
+    const welcome={role:"assistant",content:`Ciao **${currentUser?.name}**! 👋 Sono **${m.name}** — ${m.tag}.\n${
+      m.id==="2.1"?"Veloce e preciso, dimmi tutto! ⚡":
+      m.id==="3.4"?"Pronto per aiutarti con qualsiasi cosa! 🌟":
+      m.id==="4"?"Pronto per analisi profonde e dettagliate! 🔬":
+      m.id==="5.1"?"Modalità expert attiva — nessun limite! 👑":
+      m.id==="6pro"?"Dual Power online — doppia prospettiva per te! 🚀":
+      m.id==="7.1pro"?"Triple Power Ultra attivato — eccellenza garantita! 💎":
+      "Administrator online — Penta Power Supremo ai tuoi ordini! 🛡️"
+    }`};
+    setMessages([welcome]);setScreen("chat");setShowPro(false);setSidebarOpen(false);
+  };
+
+  const send=async()=>{
+    const text=input.trim();if(!text||loading)return;
+    const newMessages=[...messages,{role:"user",content:text}];
+    setMessages(newMessages);setInput("");setLoading(true);
+    try{
+      const res=await fetch("https://api.anthropic.com/v1/messages",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({
+          model:"claude-sonnet-4-20250514",
+          max_tokens:selectedModel.tokens,
+          system:BASE_SYSTEM+"\n\n"+selectedModel.systemExtra+`\n\nL'utente si chiama: ${currentUser?.name}. Usane il nome occasionalmente per personalizzare.`,
+          messages:newMessages.map(m=>({role:m.role,content:m.content})),
+        }),
+      });
+      const data=await res.json();
+      const reply=data.content?.map(b=>b.text||"").join("")||"Ops, qualcosa è andato storto!";
+      const finalMessages=[...newMessages,{role:"assistant",content:reply}];
+      setMessages(finalMessages);saveChat(finalMessages,selectedModel.id);
+    }catch{
+      setMessages([...newMessages,{role:"assistant",content:"Errore di connessione 🔌 Riprova!"}]);
+    }finally{setLoading(false);}
+  };
+
+  const handleKey=(e)=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}};
+
+  const model=selectedModel;
+  const freeModels=MODELS.filter(m=>!m.pro);
+  const proModels=MODELS.filter(m=>m.pro);
+  const history=currentUser?getUserHistory():[];
+
+  return(
+    <div style={{minHeight:"100vh",background:"radial-gradient(ellipse at 20% 0%, #0a0e1a 0%, #060810 60%, #000 100%)",fontFamily:"'Segoe UI',system-ui,sans-serif",color:"white",display:"flex",flexDirection:"column",alignItems:"center",overflowX:"hidden",position:"relative"}}>
+      <Stars/>
+
+      {/* SPLASH */}
+      {authScreen==="splash"&&(
+        <div style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:20,zIndex:1,position:"relative"}}>
+          <div style={{width:100,height:100,borderRadius:"50%",background:"linear-gradient(135deg,#f7971e,#ffd200)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:50,animation:`glow 2s infinite, float 3s ease-in-out infinite`,opacity:splashPhase>=1?1:0,transition:"opacity 0.5s",boxShadow:"0 0 60px rgba(247,151,30,0.6)"}}>⚡</div>
+          <div style={{fontSize:52,fontWeight:900,letterSpacing:-2,opacity:splashPhase>=2?1:0,transition:"opacity 0.5s",animation:splashPhase>=2?"fadeIn 0.5s ease":"none"}}>
+            <span style={{color:"white"}}>Spark</span><span style={{color:"#ffd200"}}>AI</span>
+          </div>
+          <div style={{color:"rgba(255,255,255,0.4)",fontSize:13,fontFamily:"monospace",opacity:splashPhase>=3?1:0,transition:"opacity 0.5s"}}>inizializzazione...</div>
+          <div style={{display:"flex",gap:8,marginTop:8}}>
+            {[0,1,2].map(i=>(
+              <div key={i} style={{width:8,height:8,borderRadius:"50%",background:"#ffd200",animation:`bounce 1.2s ${i*0.2}s infinite`,opacity:splashPhase>=3?1:0,transition:"opacity 0.5s"}}/>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* AUTH */}
+      {authScreen==="login"&&(
+        <div style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"24px",width:"100%",maxWidth:420,animation:"fadeIn 0.5s ease",zIndex:1,position:"relative"}}>
+          <div style={{width:72,height:72,borderRadius:"50%",background:"linear-gradient(135deg,#f7971e,#ffd200)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:36,marginBottom:16,boxShadow:"0 0 40px rgba(247,151,30,0.4)",animation:"glow 2s infinite, float 3s ease-in-out infinite"}}>⚡</div>
+          <div style={{fontSize:40,fontWeight:900,letterSpacing:-1,marginBottom:4}}><span style={{color:"white"}}>Spark</span><span style={{color:"#ffd200"}}>AI</span></div>
+          <div style={{color:"rgba(255,255,255,0.35)",fontSize:13,marginBottom:36}}>Il tuo assistente AI personale</div>
+          <div style={{display:"flex",background:"rgba(255,255,255,0.05)",borderRadius:12,padding:4,width:"100%",marginBottom:28}}>
+            {["login","register"].map(mode=>(
+              <button key={mode} onClick={()=>{setAuthMode(mode);setAuthError("");}}
+                style={{flex:1,padding:"10px",borderRadius:9,border:"none",cursor:"pointer",fontWeight:700,fontSize:14,transition:"all 0.2s",background:authMode===mode?"linear-gradient(135deg,#f7971e,#ffd200)":"transparent",color:authMode===mode?"#000":"rgba(255,255,255,0.4)"}}>
+                {mode==="login"?"Accedi":"Registrati"}
+              </button>
+            ))}
+          </div>
+          <div style={{display:"flex",flexDirection:"column",gap:14,width:"100%"}}>
+            <input className="auth-input" placeholder="Nome utente" value={authName} onChange={e=>{setAuthName(e.target.value);setAuthError("");}} onKeyDown={e=>e.key==="Enter"&&handleAuth()}/>
+            <input className="auth-input" type="password" placeholder="Password" value={authPass} onChange={e=>{setAuthPass(e.target.value);setAuthError("");}} onKeyDown={e=>e.key==="Enter"&&handleAuth()}/>
+            {authError&&<div style={{color:"#f87171",fontSize:13,textAlign:"center",background:"rgba(248,113,113,0.1)",padding:"8px 14px",borderRadius:8,border:"1px solid rgba(248,113,113,0.2)"}}>{authError}</div>}
+            <button onClick={handleAuth} style={{background:"linear-gradient(135deg,#f7971e,#ffd200)",border:"none",borderRadius:12,padding:"14px",fontWeight:800,fontSize:16,cursor:"pointer",color:"#000",marginTop:4,boxShadow:"0 4px 20px rgba(247,151,30,0.4)",transition:"transform 0.15s"}}
+              onMouseEnter={e=>e.target.style.transform="scale(1.02)"}
+              onMouseLeave={e=>e.target.style.transform="scale(1)"}>
+              {authMode==="login"?"Entra →":"Crea account →"}
+            </button>
+          </div>
+          <div style={{color:"rgba(255,255,255,0.15)",fontSize:11,marginTop:32,fontFamily:"monospace"}}>powered by Claude • SparkAI v3.0</div>
+        </div>
+      )}
+
+      {/* APP */}
+      {authScreen==="app"&&(
+        <div style={{width:"100%",display:"flex",flexDirection:"column",alignItems:"center",zIndex:1,position:"relative"}}>
+
+          {/* SIDEBAR */}
+          {sidebarOpen&&(
+            <div style={{position:"fixed",inset:0,zIndex:100,display:"flex"}}>
+              <div style={{width:300,maxWidth:"85vw",background:"#0d1117",borderRight:"1px solid rgba(255,255,255,0.08)",height:"100%",display:"flex",flexDirection:"column",animation:"slideIn 0.25s ease",boxShadow:"4px 0 40px rgba(0,0,0,0.6)"}}>
+                <div style={{padding:"20px 16px 14px",borderBottom:"1px solid rgba(255,255,255,0.07)",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+                  <div>
+                    <div style={{fontWeight:800,fontSize:16}}>📚 Cronologia</div>
+                    <div style={{color:"rgba(255,255,255,0.35)",fontSize:12}}>{history.length}/{MAX_HISTORY} chat</div>
+                  </div>
+                  <button onClick={()=>setSidebarOpen(false)} style={{background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.1)",color:"white",borderRadius:8,width:32,height:32,cursor:"pointer",fontSize:16}}>✕</button>
+                </div>
+                <div style={{padding:"10px 16px",borderBottom:"1px solid rgba(255,255,255,0.05)"}}>
+                  <div style={{height:4,background:"rgba(255,255,255,0.07)",borderRadius:2,overflow:"hidden"}}>
+                    <div style={{height:"100%",width:`${(history.length/MAX_HISTORY)*100}%`,background:history.length>=90?"#f43f5e":"linear-gradient(90deg,#f7971e,#ffd200)",borderRadius:2,transition:"width 0.3s"}}/>
+                  </div>
+                </div>
+                <div style={{flex:1,overflowY:"auto",padding:"8px"}}>
+                  {history.length===0
+                    ?<div style={{color:"rgba(255,255,255,0.25)",fontSize:14,textAlign:"center",padding:"40px 16px"}}>Nessuna chat salvata</div>
+                    :history.map(chat=>{
+                      const m=MODELS.find(x=>x.id===chat.modelId);
+                      return(
+                        <div key={chat.id} className="hitem" style={{padding:"10px 12px",borderRadius:10,cursor:"pointer",display:"flex",alignItems:"center",gap:10,marginBottom:2,transition:"background 0.15s",position:"relative"}} onClick={()=>loadChat(chat)}>
+                          <div style={{fontSize:18,flexShrink:0}}>{m?.icon||"💬"}</div>
+                          <div style={{flex:1,minWidth:0}}>
+                            <div style={{fontSize:13,fontWeight:600,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{chat.title}</div>
+                            <div style={{fontSize:11,color:"rgba(255,255,255,0.3)",marginTop:1}}>{m?.name} • {new Date(chat.updatedAt).toLocaleDateString("it-IT")}</div>
+                          </div>
+                          <button onClick={e=>{e.stopPropagation();deleteChat(chat.id);setSidebarOpen(false);setTimeout(()=>setSidebarOpen(true),10);}}
+                            style={{background:"rgba(255,255,255,0.06)",border:"none",color:"rgba(255,255,255,0.3)",borderRadius:6,width:24,height:24,cursor:"pointer",fontSize:12,flexShrink:0}}>✕</button>
+                        </div>
+                      );
+                    })
+                  }
+                </div>
+                {history.length>0&&(
+                  <div style={{padding:"12px 16px",borderTop:"1px solid rgba(255,255,255,0.07)"}}>
+                    <button onClick={()=>{if(window.confirm("Eliminare tutta la cronologia?"))deleteHistory();}}
+                      style={{width:"100%",background:"rgba(244,63,94,0.1)",border:"1px solid rgba(244,63,94,0.3)",color:"#f87171",borderRadius:10,padding:"10px",fontSize:13,fontWeight:600,cursor:"pointer"}}>
+                      🗑️ Elimina tutta la cronologia
+                    </button>
+                  </div>
+                )}
+                <div style={{padding:"12px 16px",borderTop:"1px solid rgba(255,255,255,0.07)"}}>
+                  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+                    <div style={{fontSize:13,color:"rgba(255,255,255,0.5)"}}>👤 {currentUser?.name}</div>
+                    <button onClick={logout} style={{background:"none",border:"none",color:"rgba(255,255,255,0.3)",fontSize:12,cursor:"pointer",textDecoration:"underline"}}>Esci</button>
+                  </div>
+                </div>
+              </div>
+              <div style={{flex:1,background:"rgba(0,0,0,0.5)"}} onClick={()=>setSidebarOpen(false)}/>
+            </div>
+          )}
+
+          {/* RECYCLE */}
+          {recyclePrompt&&(
+            <div style={{position:"fixed",inset:0,zIndex:200,background:"rgba(0,0,0,0.8)",display:"flex",alignItems:"center",justifyContent:"center",padding:24}}>
+              <div style={{background:"#0d1117",border:"1px solid rgba(244,63,94,0.4)",borderRadius:20,padding:28,maxWidth:380,width:"100%",textAlign:"center"}}>
+                <div style={{fontSize:40,marginBottom:12}}>📦</div>
+                <div style={{fontSize:20,fontWeight:800,marginBottom:8}}>Cronologia al limite!</div>
+                <div style={{color:"rgba(255,255,255,0.5)",fontSize:14,lineHeight:1.6,marginBottom:24}}>Hai raggiunto le <strong style={{color:"#ffd200"}}>100 chat</strong> salvate. Vuoi riciclare?</div>
+                <div style={{display:"flex",gap:10}}>
+                  <button onClick={()=>setRecyclePrompt(false)} style={{flex:1,background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.1)",color:"white",borderRadius:12,padding:"12px",fontSize:14,fontWeight:600,cursor:"pointer"}}>Tieni tutto</button>
+                  <button onClick={deleteHistory} style={{flex:1,background:"linear-gradient(135deg,#f43f5e,#e11d48)",border:"none",color:"white",borderRadius:12,padding:"12px",fontSize:14,fontWeight:700,cursor:"pointer"}}>🗑️ Ricicla</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* HOME */}
+          {screen==="home"&&!showPro&&(
+            <div style={{width:"100%",maxWidth:680,padding:"28px 18px 40px",animation:"fadeIn 0.45s ease"}}>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:32}}>
+                <button onClick={()=>setSidebarOpen(true)} style={{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",color:"white",borderRadius:10,padding:"8px 14px",cursor:"pointer",fontSize:14,display:"flex",alignItems:"center",gap:6}}>
+                  📚 <span style={{color:"rgba(255,255,255,0.5)",fontSize:12}}>{history.length}</span>
+                </button>
+                <div style={{textAlign:"center"}}>
+                  <div style={{fontSize:32,fontWeight:900,letterSpacing:-1}}><span style={{color:"white"}}>Spark</span><span style={{color:"#ffd200"}}>AI</span></div>
+                  <div style={{color:"rgba(255,255,255,0.3)",fontSize:12}}>Ciao, {currentUser?.name}! 👋</div>
+                </div>
+                <button onClick={logout} style={{background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.08)",color:"rgba(255,255,255,0.3)",borderRadius:10,padding:"8px 12px",cursor:"pointer",fontSize:12}}>Esci</button>
+              </div>
+              <div style={{display:"flex",flexDirection:"column",gap:10}}>
+                {freeModels.map(m=>(
+                  <button key={m.id} className="mcard" onClick={()=>startChat(m)}
+                    style={{background:"rgba(255,255,255,0.02)",border:`1px solid ${m.color}28`,borderRadius:18,padding:"18px 22px",cursor:"pointer",display:"flex",alignItems:"center",gap:16,textAlign:"left",width:"100%"}}
+                    onMouseEnter={e=>{e.currentTarget.style.background=`${m.color}0d`;e.currentTarget.style.borderColor=`${m.color}77`;e.currentTarget.style.boxShadow=`0 6px 28px ${m.glow}`;}}
+                    onMouseLeave={e=>{e.currentTarget.style.background="rgba(255,255,255,0.02)";e.currentTarget.style.borderColor=`${m.color}28`;e.currentTarget.style.boxShadow="none";}}>
+                    <div style={{width:52,height:52,borderRadius:14,flexShrink:0,background:`${m.color}14`,border:`1px solid ${m.color}38`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:24}}>{m.icon}</div>
+                    <div style={{flex:1}}>
+                      <div style={{display:"flex",alignItems:"center",gap:9,marginBottom:3}}>
+                        <span style={{fontSize:16,fontWeight:700}}>{m.name}</span>
+                        <span style={{background:`${m.color}1a`,color:m.color,fontSize:10,fontWeight:700,padding:"2px 9px",borderRadius:20,border:`1px solid ${m.color}33`,letterSpacing:0.5,textTransform:"uppercase"}}>{m.tag}</span>
+                      </div>
+                      <div style={{color:"rgba(255,255,255,0.42)",fontSize:13}}>{m.desc}</div>
+                    </div>
+                    <div style={{color:m.color,fontSize:18,opacity:0.6}}>→</div>
+                  </button>
+                ))}
+                <button className="mcard" onClick={()=>{if(!pinUnlocked){setShowPro("pin");setPin("");setPinError(false);}else{setShowPro("models");}}}
+                  style={{background:"linear-gradient(135deg,rgba(249,115,22,0.1),rgba(236,72,153,0.1))",border:"1px solid rgba(249,115,22,0.45)",borderRadius:18,padding:"18px 22px",cursor:"pointer",display:"flex",alignItems:"center",gap:16,textAlign:"left",width:"100%",animation:"proGlow 3s infinite"}}
+                  onMouseEnter={e=>{e.currentTarget.style.background="linear-gradient(135deg,rgba(249,115,22,0.2),rgba(236,72,153,0.2))";}}
+                  onMouseLeave={e=>{e.currentTarget.style.background="linear-gradient(135deg,rgba(249,115,22,0.1),rgba(236,72,153,0.1))";}}>
+                  <div style={{width:52,height:52,borderRadius:14,flexShrink:0,background:"linear-gradient(135deg,#f97316,#ec4899)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,boxShadow:"0 0 18px rgba(249,115,22,0.4)"}}>⭐</div>
+                  <div style={{flex:1}}>
+                    <div style={{display:"flex",alignItems:"center",gap:9,marginBottom:3}}>
+                      <span style={{fontSize:16,fontWeight:800,background:"linear-gradient(135deg,#f97316,#ec4899)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>PRO</span>
+                      <span style={{background:"linear-gradient(135deg,#f97316,#ec4899)",color:"white",fontSize:10,fontWeight:700,padding:"2px 9px",borderRadius:20,letterSpacing:1}}>🔒 ESCLUSIVO</span>
+                    </div>
+                    <div style={{color:"rgba(255,255,255,0.42)",fontSize:13}}>Modelli avanzati con doppia e tripla potenza. Richiede PIN.</div>
+                  </div>
+                  <div style={{fontSize:18,opacity:0.7}}>→</div>
+                </button>
+              </div>
+              <div style={{textAlign:"center",color:"rgba(255,255,255,0.12)",fontSize:11,marginTop:24,fontFamily:"monospace"}}>powered by Claude • SparkAI v3.0</div>
+            </div>
+          )}
+
+          {/* PIN */}
+          {screen==="home"&&showPro==="pin"&&(
+            <div style={{width:"100%",maxWidth:380,padding:"60px 24px",animation:"slideUp 0.4s ease",display:"flex",flexDirection:"column",alignItems:"center"}}>
+              <div style={{fontSize:44,marginBottom:14,animation:"float 3s ease-in-out infinite"}}>🔒</div>
+              <div style={{fontSize:22,fontWeight:800,marginBottom:6,background:"linear-gradient(135deg,#f97316,#ec4899)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Area PRO</div>
+              <div style={{color:"rgba(255,255,255,0.35)",fontSize:14,marginBottom:36,textAlign:"center"}}>Inserisci il PIN per sbloccare i modelli esclusivi</div>
+              <div style={{display:"flex",gap:14,marginBottom:32,animation:pinShake?"shake 0.5s ease":"none"}}>
+                {[0,1,2,3].map(i=>(
+                  <div key={i} style={{width:16,height:16,borderRadius:"50%",background:pin.length>i?(pinError?"#f43f5e":"linear-gradient(135deg,#f97316,#ec4899)"):"rgba(255,255,255,0.13)",border:pin.length>i?"none":"2px solid rgba(255,255,255,0.18)",transition:"all 0.2s",boxShadow:pin.length>i&&!pinError?"0 0 10px rgba(249,115,22,0.6)":"none"}}/>
+                ))}
+              </div>
+              {pinError&&<div style={{color:"#f43f5e",fontSize:13,marginBottom:16,marginTop:-16}}>PIN errato, riprova</div>}
+              <div style={{display:"grid",gridTemplateColumns:"repeat(3, 1fr)",gap:10,width:"100%",maxWidth:240}}>
+                {[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map((d,i)=>(
+                  d===""?<div key={i}/>:
+                  <button key={i} className="pinbtn" onClick={()=>d==="⌫"?setPin(p=>p.slice(0,-1)):handlePinDigit(String(d))}
+                    style={{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.09)",borderRadius:14,padding:"16px",fontSize:d==="⌫"?18:20,fontWeight:600,color:"white",cursor:"pointer"}}>
+                    {d}
+                  </button>
+                ))}
+              </div>
+              <button onClick={()=>setShowPro(false)} style={{marginTop:28,background:"none",border:"none",color:"rgba(255,255,255,0.27)",fontSize:13,cursor:"pointer",textDecoration:"underline"}}>← Torna indietro</button>
+            </div>
+          )}
+
+          {/* PRO MODELS */}
+          {screen==="home"&&showPro==="models"&&(
+            <div style={{width:"100%",maxWidth:680,padding:"32px 18px",animation:"slideUp 0.4s ease"}}>
+              <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:28}}>
+                <button onClick={()=>setShowPro(false)} style={{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",color:"white",borderRadius:10,padding:"6px 12px",cursor:"pointer",fontSize:17}}>←</button>
+                <div>
+                  <div style={{fontSize:24,fontWeight:800,background:"linear-gradient(135deg,#f97316,#ec4899)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Modelli PRO ⭐</div>
+                  <div style={{color:"rgba(255,255,255,0.28)",fontSize:12}}>Area sbloccata — massima potenza disponibile</div>
+                </div>
+              </div>
+              <div style={{display:"flex",flexDirection:"column",gap:12}}>
+                {proModels.map(m=>(
+                  <button key={m.id} className={`mcard${m.admin?" admin-card":""}`} onClick={()=>startChat(m)}
+                    style={{background:m.admin?"linear-gradient(135deg,rgba(0,255,247,0.06),rgba(0,180,220,0.03))":"rgba(255,255,255,0.025)",border:m.admin?"1px solid rgba(0,255,247,0.44)":`1px solid ${m.color}38`,borderRadius:18,padding:"22px",cursor:"pointer",display:"flex",alignItems:"center",gap:16,textAlign:"left",width:"100%"}}
+                    onMouseEnter={e=>{e.currentTarget.style.background=`${m.color}0e`;e.currentTarget.style.borderColor=`${m.color}80`;e.currentTarget.style.boxShadow=`0 8px 36px ${m.glow}`;}}
+                    onMouseLeave={e=>{e.currentTarget.style.background=m.admin?"linear-gradient(135deg,rgba(0,255,247,0.06),rgba(0,180,220,0.03))":"rgba(255,255,255,0.025)";e.currentTarget.style.borderColor=m.admin?"rgba(0,255,247,0.44)":`${m.color}38`;e.currentTarget.style.boxShadow="none";}}>
+                    <div style={{width:60,height:60,borderRadius:16,flexShrink:0,background:m.admin?"linear-gradient(135deg,rgba(0,255,247,0.18),rgba(0,180,220,0.08))":`linear-gradient(135deg,${m.color}28,${m.color}0d)`,border:m.admin?"1px solid rgba(0,255,247,0.55)":`1px solid ${m.color}55`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:28,boxShadow:m.admin?"0 0 22px rgba(0,255,247,0.35)":`0 0 18px ${m.glow}`}}>{m.icon}</div>
+                    <div style={{flex:1}}>
+                      <div style={{display:"flex",alignItems:"center",gap:9,marginBottom:5,flexWrap:"wrap"}}>
+                        <span style={{fontSize:18,fontWeight:800,color:m.admin?"#00fff7":"white"}} className={m.admin?"admin-tag":""}>{m.name}</span>
+                        <span style={{background:m.admin?"rgba(0,255,247,0.12)":`${m.color}1a`,color:m.admin?"#00fff7":m.color,fontSize:10,fontWeight:700,padding:"2px 10px",borderRadius:20,border:m.admin?"1px solid rgba(0,255,247,0.35)":`1px solid ${m.color}44`,letterSpacing:0.5,textTransform:"uppercase"}}>{m.tag}</span>
+                        {m.admin&&<span style={{background:"rgba(0,255,247,0.08)",color:"#00fff7",fontSize:9,fontWeight:800,padding:"2px 7px",borderRadius:20,border:"1px solid rgba(0,255,247,0.25)",letterSpacing:1}}>🛡️ ADMIN</span>}
+                      </div>
+                      <div style={{color:"rgba(255,255,255,0.48)",fontSize:13,lineHeight:1.5}}>{m.desc}</div>
+                    </div>
+                    <div style={{color:m.admin?"#00fff7":m.color,fontSize:20,flexShrink:0}}>→</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* CHAT */}
+          {screen==="chat"&&model&&(
+            <div style={{width:"100%",maxWidth:700,height:"100vh",display:"flex",flexDirection:"column"}}>
+              <div style={{padding:"12px 16px",borderBottom:"1px solid rgba(255,255,255,0.06)",display:"flex",alignItems:"center",gap:12,background:"rgba(0,0,0,0.35)",backdropFilter:"blur(14px)",flexShrink:0}}>
+                <button onClick={()=>setSidebarOpen(true)} style={{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.09)",color:"white",borderRadius:9,padding:"6px 10px",cursor:"pointer",fontSize:15}}>📚</button>
+                <button onClick={()=>{setScreen("home");if(model.pro)setShowPro("models");}} style={{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.09)",color:"white",borderRadius:9,padding:"6px 11px",cursor:"pointer",fontSize:16}}>←</button>
+                <div style={{width:36,height:36,borderRadius:10,background:`${model.color}1a`,border:`1px solid ${model.color}44`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}>{model.icon}</div>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontWeight:700,fontSize:15}}>{model.name}</div>
+                  <div style={{color:model.color,fontSize:11,fontWeight:600}}>{model.tag}</div>
+                </div>
+                <div style={{display:"flex",alignItems:"center",gap:5}}>
+                  <div style={{width:6,height:6,borderRadius:"50%",background:"#4ade80",boxShadow:"0 0 7px #4ade80",animation:"pulse 2s infinite"}}/>
+                  <span style={{color:"#4ade80",fontSize:11}}>attivo</span>
+                </div>
+              </div>
+              <div style={{flex:1,overflowY:"auto",padding:"18px 14px",display:"flex",flexDirection:"column",gap:12}}>
+                {messages.map((msg,i)=>(
+                  <div key={i} style={{display:"flex",justifyContent:msg.role==="user"?"flex-end":"flex-start",animation:"fadeIn 0.28s ease"}}>
+                    {msg.role==="assistant"&&<div style={{width:30,height:30,borderRadius:9,flexShrink:0,marginRight:8,marginTop:2,background:`${model.color}18`,border:`1px solid ${model.color}38`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14}}>{model.icon}</div>}
+                    <div style={{maxWidth:"78%",background:msg.role==="user"?`linear-gradient(135deg,${model.color}cc,${model.color}99)`:"rgba(255,255,255,0.055)",color:msg.role==="user"?"#000":"rgba(255,255,255,0.92)",borderRadius:msg.role==="user"?"16px 16px 4px 16px":"16px 16px 16px 4px",padding:"11px 15px",fontSize:14,lineHeight:1.68,border:msg.role==="assistant"?"1px solid rgba(255,255,255,0.07)":"none",boxShadow:msg.role==="user"?`0 4px 18px ${model.glow}`:"none",fontWeight:msg.role==="user"?600:400}}
+                      dangerouslySetInnerHTML={{__html:formatText(msg.content)}}/>
+                  </div>
+                ))}
+                {loading&&(
+                  <div style={{display:"flex",alignItems:"center",gap:9}}>
+                    <div style={{width:30,height:30,borderRadius:9,background:`${model.color}18`,border:`1px solid ${model.color}38`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14}}>{model.icon}</div>
+                    <div style={{background:"rgba(255,255,255,0.055)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:"16px 16px 16px 4px",padding:"13px 16px",display:"flex",gap:5,alignItems:"center"}}>
+                      {[0,1,2].map(j=><div key={j} style={{width:6,height:6,borderRadius:"50%",background:model.color,animation:`bounce 1.1s ${j*0.18}s infinite`}}/>)}
+                    </div>
+                  </div>
+                )}
+                <div ref={bottomRef}/>
+              </div>
+              <div style={{padding:"12px 14px",borderTop:"1px solid rgba(255,255,255,0.06)",background:"rgba(0,0,0,0.35)",backdropFilter:"blur(14px)",display:"flex",gap:9,alignItems:"flex-end",flexShrink:0}}>
+                <textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={handleKey}
+                  placeholder={`Scrivi a ${model.name}...`} rows={1}
+                  style={{flex:1,background:"rgba(255,255,255,0.055)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:13,color:"white",fontSize:14,padding:"11px 14px",resize:"none",fontFamily:"inherit",lineHeight:1.5,maxHeight:110,transition:"border-color 0.2s"}}
+                  onFocus={e=>e.target.style.borderColor=model.color+"70"}
+                  onBlur={e=>e.target.style.borderColor="rgba(255,255,255,0.1)"}/>
+                <button className="sbtn" onClick={send} disabled={loading||!input.trim()} style={{width:44,height:44,borderRadius:"50%",background:loading||!input.trim()?"rgba(255,255,255,0.07)":`linear-gradient(135deg,${model.color},${model.color}aa)`,border:"none",cursor:loading||!input.trim()?"not-allowed":"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:19,flexShrink:0,transition:"all 0.18s",boxShadow:loading||!input.trim()?"none":`0 4px 14px ${model.glow}`,color:model.admin?"#000":"white"}}>↑</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<SparkAI/>);
+</script>
+</body>
+</html>
